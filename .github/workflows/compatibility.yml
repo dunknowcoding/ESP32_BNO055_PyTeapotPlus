@@ -1,0 +1,24 @@
+name: Compatibility
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check host contracts
+        run: |
+          python3 -m compileall -q PyTeapotPlus
+      - uses: arduino/setup-arduino-cli@81d310742121c928ea9c8bbd407b4217b432ae02
+      - name: Install board package
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.10 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      - name: Compile and link sketches
+        run: |
+          arduino-cli lib install "Adafruit Unified Sensor@1.2.0" "Adafruit BusIO@1.17.4" "Adafruit BNO055@1.6.4" "AT24C@1.2.2"
+          arduino-cli compile -b esp32:esp32:esp32c3 bno055_udp_miniC3
