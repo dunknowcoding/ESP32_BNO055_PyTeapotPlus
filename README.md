@@ -90,3 +90,5 @@ This demo is designed for ESP32 boards. UDP mode will not work for dev boards wi
 
 
 
+
+Open `bno055_udp_miniC3/bno055_udp_miniC3.ino` in Arduino IDE. Sensor detection retries every two seconds. The calibration wait is bounded to two minutes and incomplete offsets are never written.

@@ -35,9 +35,9 @@ void setup() {
   delay(5000);
   Serial.println("BNO055 Sensor Test\n");
   /* Initialise the sensor */
-  if (!bno.begin()) {
+  while (!bno.begin()) {
     Serial.print("Ooops, no BNO055 detected ... Check your wiring or I2C ADDR!");
-    while (1);
+    delay(2000);
   }
   Serial.println("BNO055 detected, start in 5 seconds ...");
   delay(5000);
@@ -70,10 +70,11 @@ void setup() {
   displaySensorStatus(); //Optional: Display current status
   bno.setExtCrystalUse(true); //Crystal must be configured AFTER loading calibration data into BNO055.
   bno.getEvent(&event);
+  const uint32_t calibrationStart = millis();
   if (foundCalib) {  //always recal the mag as It goes out of calibration very often
     if (!skipMagCalib) {
       Serial.println("Move sensor slightly to calibrate magnetometers");
-      while (!bno.isFullyCalibrated()) {
+      while (!bno.isFullyCalibrated() && millis() - calibrationStart < 120000UL) {
         bno.getEvent(&event);
         displayCalStatus();
         Serial.println("");
@@ -83,7 +84,7 @@ void setup() {
   }
   else {
     Serial.println("Please Calibrate Sensor: ");
-    while (!bno.isFullyCalibrated()) {
+    while (!bno.isFullyCalibrated() && millis() - calibrationStart < 120000UL) {
       bno.getEvent(&event);
       Serial.print("Yaw: ");
       Serial.print(event.orientation.x, 4);
@@ -96,21 +97,24 @@ void setup() {
       delay(BNO055_CALIB_SAMPLERATE_DELAY_MS); //Wait the specified delay before requesting new data
       }
   }
-  /* Save new calibration data to eeprom*/
-  Serial.println("\nFully calibrated!");
-  Serial.println("--------------------------------");
-  Serial.println("Calibration Results: ");
-  bno.getSensorOffsets(newCalib);
-  displaySensorOffsets(newCalib);
-  Serial.println("\n\nStoring calibration data to EEPROM...");
-  eeAddress = 0;
-  bno.getSensor(&sensor);
-  bnoID = sensor.sensor_id;
-  eprom.put(eeAddress, bnoID);
-  eeAddress += sizeof(long);
-  eprom.put(eeAddress, newCalib);
-  Serial.println("Data stored to EEPROM.");
-  Serial.println("\n--------------------------------\n");
+  if (bno.isFullyCalibrated() && bno.getSensorOffsets(newCalib)) {
+    /* Save new calibration data to eeprom*/
+    Serial.println("\nFully calibrated!");
+    Serial.println("--------------------------------");
+    Serial.println("Calibration Results: ");
+    displaySensorOffsets(newCalib);
+    Serial.println("\n\nStoring calibration data to EEPROM...");
+    eeAddress = 0;
+    bno.getSensor(&sensor);
+    bnoID = sensor.sensor_id;
+    eprom.put(eeAddress, bnoID);
+    eeAddress += sizeof(long);
+    eprom.put(eeAddress, newCalib);
+    Serial.println("Data stored to EEPROM.");
+    Serial.println("\n--------------------------------\n");
+  } else {
+    Serial.println("Calibration incomplete. Keeping previous EEPROM offsets.");
+  }
   delay(500);
   if (!useSerial) {
     /* Initialise WiFi UDP */
