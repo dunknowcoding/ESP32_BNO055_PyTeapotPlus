@@ -13,6 +13,7 @@ jobs:
       - name: Check host contracts
         run: |
           python3 -m compileall -q PyTeapotPlus
+          python3 -m unittest discover -s tests -v
       - uses: arduino/setup-arduino-cli@81d310742121c928ea9c8bbd407b4217b432ae02
       - name: Install board package
         run: |

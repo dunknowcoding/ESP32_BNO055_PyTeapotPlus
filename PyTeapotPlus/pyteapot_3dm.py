@@ -5,6 +5,7 @@ quaternion or yaw, pitch, roll angles received over serial port and UDP.
 
 import pygame
 import math
+from imu_frame import read_frame
 import sys
 from OpenGL.GL import *
 from OpenGL.GLU import *
@@ -21,7 +22,7 @@ COLOR = (0.1, 0.3, 0.1)
 
 if(useSerial):
     import serial
-    ser = serial.Serial('COM19', 115200, dsrdtr=False, timeout=1)  # set 'COM' if you are using Windows, otherwise as '/dev/ttyUSB0'
+    ser = serial.Serial('COM19', 115200, dsrdtr=False, timeout=0.1)  # set 'COM' if you are using Windows, otherwise as '/dev/ttyUSB0'
 else:
     import socket
     # Modify these two varibles acording to your UDP settings
@@ -30,6 +31,7 @@ else:
     sock = socket.socket(socket.AF_INET, # Internet
                          socket.SOCK_DGRAM) # UDP
     sock.bind((UDP_IP, UDP_PORT))
+    sock.settimeout(0.1)
 # --------------------------------------------------------------------------------------------------------------------------------
 # User Configurations ends here
     
@@ -46,19 +48,24 @@ def main():
         event = pygame.event.poll()
         if event.type == QUIT or (event.type == KEYDOWN and event.key == K_ESCAPE):
             break
+        sample = read_data()
+        if sample is None:
+            continue
         if(useQuat):
-            [w, nx, ny, nz] = read_data()
+            w, nx, ny, nz = sample
         else:
-            [yaw, pitch, roll] = read_data()
+            yaw, pitch, roll = sample
         if(useQuat):
             draw(model, w, nx, ny, nz)
         else:
             draw(model, 1, yaw, pitch, roll)
         frames += 1
         pygame.display.flip()
-    print("fps: %d" % ((frames*1000)/(pygame.time.get_ticks()-ticks)))
+    print("fps: %d" % ((frames*1000)/max(1, pygame.time.get_ticks()-ticks)))
     if(useSerial):
         ser.close()
+    else:
+        sock.close()
         
         
 def resizewin(width, height):
@@ -101,56 +108,8 @@ def init():
     return scene
 
 
-def cleanSerialBegin():
-    if(useQuat):
-        try:
-            line = ser.readline().decode('UTF-8').replace('\n', '')
-            w = float(line.split('w')[1])
-            nx = float(line.split('a')[1])
-            ny = float(line.split('b')[1])
-            nz = float(line.split('c')[1])
-        except Exception:
-            pass
-    else:
-        try:
-            line = ser.readline().decode('UTF-8').replace('\n', '') 
-            roll = float(line.split('y')[1])
-            pitch = float(line.split('p')[1])
-            yaw = float(line.split('r')[1])
-        except Exception:
-            pass
-
-
 def read_data():
-    if(useSerial):
-        ser.reset_input_buffer()
-        cleanSerialBegin()
-        line = ser.readline().decode('UTF-8').replace('\n', '')
-        print(line)
-    else:
-        # Waiting for data from udp port 5555
-        data, addr = sock.recvfrom(1024) # buffer size is 1024 bytes
-        line = data.decode('UTF-8').replace('\n', '')
-        # print(line)
-            
-    if(useQuat):
-        try:
-            w = float(line.split('w')[1])
-            nx = float(line.split('a')[1])
-            ny = float(line.split('b')[1])
-            nz = float(line.split('c')[1])
-            return [w, nx, ny, nz]
-        except Exception:
-            return [0, 0, 0, 1]
-    else:
-        try:
-            yaw = float(line.split('y')[1])
-            pitch = float(line.split('p')[1])
-            roll = float(line.split('r')[1])
-            print(f"Roll={roll:.4f}, Pitch={pitch:.4f}, Yaw={yaw:.4f}")
-            return [yaw, pitch, roll]
-        except Exception:
-            return [0, 0, 0]
+    return read_frame(ser if useSerial else sock, useSerial, useQuat)
 
 
 def draw(scene, w, nx, ny, nz):
@@ -187,7 +146,8 @@ def drawText(position, textString, size):
 def quat_to_ypr(q):
     # Default conversion method
     yaw   = math.atan2(2.0 * (q[1] * q[2] + q[0] * q[3]), q[0] * q[0] + q[1] * q[1] - q[2] * q[2] - q[3] * q[3])
-    pitch = math.asin(2.0 * (q[1] * q[3] - q[0] * q[2]))
+    sin_pitch = 2.0 * (q[1] * q[3] - q[0] * q[2])
+    pitch = math.asin(max(-1.0, min(1.0, sin_pitch)))
     roll  = math.atan2(2.0 * (q[0] * q[1] + q[2] * q[3]), q[0] * q[0] - q[1] * q[1] - q[2] * q[2] + q[3] * q[3])
     pitch *= -180.0 / math.pi
     yaw   *= 180.0 / math.pi

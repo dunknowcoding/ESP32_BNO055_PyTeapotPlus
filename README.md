@@ -58,12 +58,12 @@ The complete open-source code for testing BNO055 9-Axis absolute orientation IMU
 
 ## Questions
 
-> What does 'PyTeapotPlus/3DViewer.py' made for?
+> What does 'PyTeapotPlus/3Dviewer.py' made for?
 
 You can view 3D models, zoom in/out, rotate using mouse by setting correct directory to your model.
 <br/>
 
-> I cannot see anything using '3DViewer.py' or 'pyteapot_3dm.py'.
+> I cannot see anything using '3Dviewer.py' or 'pyteapot_3dm.py'.
 
 Yes, that happens frequently due to various numerical ranges of 3D models. If you would like to change the parameters of OpenGL, such as the viewpoint, scales and depth, please try out.
 <br/>
@@ -92,3 +92,18 @@ This demo is designed for ESP32 boards. UDP mode will not work for dev boards wi
 
 
 Open `bno055_udp_miniC3/bno055_udp_miniC3.ino` in Arduino IDE. Sensor detection retries every two seconds. The calibration wait is bounded to two minutes and incomplete offsets are never written.
+
+### Running the viewers (v0.1.0)
+
+Use Python 3.10 or later. From the repository root, run
+`python -m pip install -r PyTeapotPlus/requirements.txt`. Select the
+correct serial port or local UDP address and match the sketch's quaternion
+or angle mode. Start with `python PyTeapotPlus/pyteapotplus.py` for the
+built-in cube. The optional model viewers require your own OBJ file.
+Set `OBJ_FILE` to its actual path. No car model is bundled.
+
+The viewers accept one complete line or datagram per update. Incomplete,
+non-finite or undecodable readings leave the last rendered orientation
+unchanged. UDP timeouts allow the window to process events while idle.
+Run `python -m unittest discover -s tests -v` for offline checks with
+simulated inputs. These checks do not open a real port or graphics window.
